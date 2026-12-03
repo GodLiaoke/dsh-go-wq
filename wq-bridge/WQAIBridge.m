@@ -320,7 +320,7 @@ static WQAIBResponse *WQRouteRead(NSDictionary<NSString *, NSString *> *query, B
         response.body = data;
         response.contentType = @"application/octet-stream";
     }
-    response.headers[@"X-WQ-Size"] = [NSString stringWithFormat:@"%llu", st.st_size];
+    response.headers[@"X-WQ-Size"] = [NSString stringWithFormat:@"%llu", (unsigned long long)st.st_size];
     response.headers[@"X-WQ-Offset"] = [NSString stringWithFormat:@"%lu", (unsigned long)offset];
     response.headers[@"X-WQ-Bytes"] = [NSString stringWithFormat:@"%lu", (unsigned long)data.length];
     response.headers[@"X-WQ-EOF"] = @((offset + data.length) >= (unsigned long long)st.st_size ? @"1" : @"0");
@@ -410,6 +410,8 @@ static WQAIBResponse *WQRouteSQLite(NSDictionary<NSString *, NSString *> *query)
     if (handle < 0) return WQErrorResponse(403, @"denied", WQErrnoText(errno));
     sqlite3 *db = NULL;
     // sqlite3 needs a path for WAL journals; it is the same real file.
+    wq_grant(path.stringByDeletingLastPathComponent);
+    wq_grant(path);
     int flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI;
     int rc = sqlite3_open_v2(path.fileSystemRepresentation, &db, flags, NULL);
     close(handle);
@@ -624,8 +626,8 @@ static void WQServeConnection(int fd)
         }
         NSData *headData = [buffer subdataWithRange:NSMakeRange(0, (NSUInteger)headerEnd)];
         NSString *head = [[NSString alloc] initWithData:headData encoding:NSUTF8StringEncoding];
-        NSString *rest = [[NSString alloc] initWithData:[buffer subdataWithRange:NSMakeRange((NSUInteger)headerEnd + 4, buffer.length - (NSUInteger)headerEnd - 4)]
-                                              encoding:NSUTF8StringEncoding] ?: @"";
+        NSMutableData *body = [[buffer subdataWithRange:NSMakeRange((NSUInteger)headerEnd + 4,
+                                                                    buffer.length - (NSUInteger)headerEnd - 4)] mutableCopy];
         if (!head) {
             close(fd);
             return;
@@ -653,7 +655,6 @@ static void WQServeConnection(int fd)
             if (name.length) headers[name] = value;
         }
         NSUInteger contentLength = (NSUInteger)MAX(0, (NSInteger)headers[@"content-length"].integerValue);
-        NSMutableData *body = [rest dataUsingEncoding:NSUTF8StringEncoding].mutableCopy ?: [NSMutableData new];
         if (contentLength > 32 * 1024 * 1024) {
             close(fd);
             return;
@@ -752,6 +753,7 @@ void wq_ai_bridge_start(void)
     }
     int yes = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
     struct sockaddr_in address;
     memset(&address, 0, sizeof address);
     address.sin_family = AF_INET;
