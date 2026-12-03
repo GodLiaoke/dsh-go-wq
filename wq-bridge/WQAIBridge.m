@@ -323,7 +323,7 @@ static WQAIBResponse *WQRouteRead(NSDictionary<NSString *, NSString *> *query, B
     response.headers[@"X-WQ-Size"] = [NSString stringWithFormat:@"%llu", (unsigned long long)st.st_size];
     response.headers[@"X-WQ-Offset"] = [NSString stringWithFormat:@"%lu", (unsigned long)offset];
     response.headers[@"X-WQ-Bytes"] = [NSString stringWithFormat:@"%lu", (unsigned long)data.length];
-    response.headers[@"X-WQ-EOF"] = @((offset + data.length) >= (unsigned long long)st.st_size ? @"1" : @"0");
+    response.headers[@"X-WQ-EOF"] = (offset + data.length) >= (unsigned long long)st.st_size ? @"1" : @"0";
     response.headers[@"X-WQ-Mtime"] = [NSString stringWithFormat:@"%lld", (long long)st.st_mtimespec.tv_sec];
     return response;
 }
