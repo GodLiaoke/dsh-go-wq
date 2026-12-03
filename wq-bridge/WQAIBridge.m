@@ -679,7 +679,7 @@ static void WQServeConnection(int fd)
             NSData *deniedBody = [@"{\"ok\":false,\"error\":\"unauthorized\"}" dataUsingEncoding:NSUTF8StringEncoding];
             NSString *deniedHead = [NSString stringWithFormat:
                 @"HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json; charset=utf-8\r\n"
-                 "Content-Length: %lu\r\nConnection: close\r\n\r\n",
+                @"Content-Length: %lu\r\nConnection: close\r\n\r\n",
                 (unsigned long)deniedBody.length];
             WQSendAll(fd, deniedHead.UTF8String, strlen(deniedHead.UTF8String));
             WQSendAll(fd, deniedBody.bytes, deniedBody.length);
