@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-wq-bridge
+      name: '@godliaoke/dsh-wq-bridge'

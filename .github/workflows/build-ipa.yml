@@ -1,0 +1,113 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_wq:
+        description: Build the patched WQ Files IPA
+        type: boolean
+        default: true
+      build_dsh:
+        description: Try the dsh-go iOS build (unsigned; may fail without signing setup)
+        type: boolean
+        default: false
+
+jobs:
+  wq-ipa:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_wq }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          set -e
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --find swiftc
+
+      - name: Fetch WQ Files
+        run: git clone --depth 1 https://github.com/GodLiaoke/WQFiles-redesign.git wq
+
+      - name: Apply the AI Bridge patch
+        run: |
+          set -e
+          cp wq-bridge/WQAIBridge.h wq-bridge/WQAIBridge.m wq/
+          cd wq
+          git apply ../wq-bridge/wq-files-ai-bridge.patch
+          grep -n WQAIBridge build.sh main.m | head -5
+
+      - name: Build WQFiles + AI Bridge
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cd wq
+          WQ_SKIP_PREFLIGHT=1 WQFILES_FINAL_IPA="$GITHUB_WORKSPACE/out/WQFiles-AIBridge.ipa" bash build.sh
+          ls -lh "$GITHUB_WORKSPACE/out"
+
+      - name: Verify the IPA
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE/out"
+          unzip -l WQFiles-AIBridge.ipa | head -20
+          unzip -p WQFiles-AIBridge.ipa Payload/WQFiles.app/Info.plist > /tmp/info.plist
+          plutil -p /tmp/info.plist | head -20
+          unzip -q WQFiles-AIBridge.ipa -d verify
+          test -x verify/Payload/WQFiles.app/WQFiles
+          codesign --verify --deep --strict verify/Payload/WQFiles.app && echo "signature ok"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WQFiles-AIBridge-ipa
+          path: out/WQFiles-AIBridge.ipa
+          if-no-files-found: error
+
+  dsh-go-ipa:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_dsh }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: xcodebuild -version
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Fetch dsh-go
+        run: |
+          set -e
+          git clone --depth 1 https://github.com/ccch1mneyyy/dsh-Go.git dsh
+          du -sh dsh
+
+      - name: Build the iOS app without signing
+        run: |
+          set -e
+          cd dsh/app
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define=DSH_GO_WQ_BRIDGE=1
+
+      - name: Package an unsigned IPA
+        run: |
+          set -e
+          APP=$(find dsh/app/build/ios -name Runner.app -type d | head -1)
+          echo "app=$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry dsh-go-unsigned.ipa Payload
+          ls -lh dsh-go-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-go-unsigned-ipa
+          path: out/dsh-go-unsigned.ipa
+          if-no-files-found: warn

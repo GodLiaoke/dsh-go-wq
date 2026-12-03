@@ -1,0 +1,42 @@
+{
+  "name": "@godliaoke/dsh-wq-bridge",
+  "version": "1.0.0",
+  "description": "DSH Go tools for WQ Files' local AI Bridge: the agent reads and (optionally) writes other iOS apps' data containers through worse_query.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/index.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "license": "GPL-3.0-or-later",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.5 || 4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.1-rc.4 || 0.2.2-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "0.2.1-rc.4 || 0.2.2-rc.1"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.18.5 || 3.19.0"
+  },
+  "dshGo": {
+    "v": 1,
+    "minApp": "1.0.3",
+    "contributes": {}
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

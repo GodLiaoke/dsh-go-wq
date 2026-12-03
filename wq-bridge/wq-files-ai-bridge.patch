@@ -1,0 +1,80 @@
+diff --git a/build.sh b/build.sh
+index 6a4d1e9..909abe7 100755
+--- a/build.sh
++++ b/build.sh
+@@ -111,7 +111,7 @@ xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/Modul
+     -miphoneos-version-min="$MINIMUM_IOS_VERSION" \
+     -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
+     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
+-    WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQGameFeatures.m WQExtras.m WQAppearance.m WQCompat.m main.m "$SWIFT_OBJECT" \
++    WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQAIBridge.m WQTheme.m WQInspector.m WQShortcuts.m WQGameFeatures.m WQExtras.m WQAppearance.m WQCompat.m main.m "$SWIFT_OBJECT" \
+     -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -lsqlite3 -lz -o "$APP/WQFiles"
+ cp Info.plist "$APP/Info.plist"
+ # What the Shortcuts app reads to list the actions: without this folder in the
+diff --git a/main.m b/main.m
+index b446f49..12d6bcc 100644
+--- a/main.m
++++ b/main.m
+@@ -14,6 +14,7 @@
+ #import <sys/sysctl.h>
+ #import <sys/utsname.h>
+ #import "WQAccess.h"
++#import "WQAIBridge.h"
+ #import "WQShortcuts.h"
+ #import "WQLaunchServices.h"
+ #import "WQUI.h"
+@@ -6698,7 +6699,7 @@ static NSString *const kWQTroubleshootingFooter =
+ 
+ - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
+ {
+-    return section == 0 ? 10 : section == 1 ? 5 : 1;   // row 6: Show Folder Sizes, row 7: Theme, row 8: App Store Icons, row 9: Shortcuts; section 1 row 2: Inspectors
++    return section == 0 ? 10 : section == 1 ? 6 : 1;   // row 6: Show Folder Sizes, row 7: Theme, row 8: App Store Icons, row 9: Shortcuts; section 1 row 2: Inspectors, row 5: AI Bridge
+ }
+ 
+ - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
+@@ -6801,14 +6802,17 @@ static NSString *const kWQTroubleshootingFooter =
+         cell.accessoryType = UITableViewCellAccessoryNone;
+         return cell;
+     }
+-    NSArray<NSString *> *titles = @[@"Language", @"Sharing Password", @"Inspectors", @"Log", @"About"];
+-    NSArray<NSString *> *symbols = @[@"globe", @"key", @"curlybraces", @"doc.plaintext", @"info.circle"];
++    NSArray<NSString *> *titles = @[@"Language", @"Sharing Password", @"Inspectors", @"Log", @"About", @"AI Bridge"];
++    NSArray<NSString *> *symbols = @[@"globe", @"key", @"curlybraces", @"doc.plaintext", @"info.circle", @"brain"];
+     c.text = WQLocalizedNullable(titles[(NSUInteger)indexPath.row]);
+     c.image = [UIImage systemImageNamed:symbols[(NSUInteger)indexPath.row]];
+     if (indexPath.row == 0) c.secondaryText = wq_language_name(wq_chosen_language());
+     if (indexPath.row == 1) c.secondaryText = _passwordSummary;
+     if (indexPath.row == 2) c.secondaryText = _inspectorsSummary;
+     if (indexPath.row == 4) c.secondaryText = wq_app_version_line();
++    if (indexPath.row == 5) c.secondaryText = wq_ai_bridge_enabled()
++        ? (wq_ai_bridge_running() ? [NSString stringWithFormat:@"http://127.0.0.1:%lu", (unsigned long)wq_ai_bridge_port()] : WQLocalizedNullable(@"Starting"))
++        : WQLocalizedNullable(@"Off");
+     cell.contentConfiguration = c;
+     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+     return cell;
+@@ -6823,6 +6827,10 @@ static NSString *const kWQTroubleshootingFooter =
+     }
+     if (indexPath.section == 0) return;
+     if (indexPath.section == 2) { wq_confirm_reset_access_cache(self, nil); return; }
++    if (indexPath.row == 5) {
++        wq_present_ai_bridge(self);
++        return;
++    }
+     if (indexPath.row == 0) {
+         [self.navigationController pushViewController:[WQLanguageViewController new] animated:YES];
+     } else if (indexPath.row == 1) {
+@@ -8075,6 +8083,14 @@ static BOOL wq_full_scan_has_background_time(void)
+ 
+ @implementation WQAppDelegate
+ 
++- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
++{
++    // The AI Bridge keeps its own loopback listener; it starts only when the
++    // user switched it on in Settings (see WQAIBridge.m).
++    wq_ai_bridge_autostart();
++    return YES;
++}
++
+ - (UISceneConfiguration *)application:(UIApplication *)application
+ configurationForConnectingSceneSession:(UISceneSession *)session
+                               options:(UISceneConnectionOptions *)options
