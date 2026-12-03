@@ -676,12 +676,13 @@ static void WQServeConnection(int fd)
             }
         }
         if (!WQTokenEquals(given, wq_ai_bridge_token())) {
-            const char *denied = "HTTP/1.1 401 Unauthorized\r\n"
-                                 "Content-Type: application/json; charset=utf-8\r\n"
-                                 "Content-Length: 36\r\n"
-                                 "Connection: close\r\n\r\n"
-                                 "{\"ok\":false,\"error\":\"unauthorized\"}";
-            WQSendAll(fd, denied, strlen(denied));
+            NSData *deniedBody = [@"{\"ok\":false,\"error\":\"unauthorized\"}" dataUsingEncoding:NSUTF8StringEncoding];
+            NSString *deniedHead = [NSString stringWithFormat:
+                @"HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json; charset=utf-8\r\n"
+                 "Content-Length: %lu\r\nConnection: close\r\n\r\n",
+                (unsigned long)deniedBody.length];
+            WQSendAll(fd, deniedHead.UTF8String, strlen(deniedHead.UTF8String));
+            WQSendAll(fd, deniedBody.bytes, deniedBody.length);
             close(fd);
             return;
         }
