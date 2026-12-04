@@ -898,6 +898,22 @@ void wq_ai_bridge_autostart(void)
         cell.accessoryType = UITableViewCellAccessoryNone;
         return cell;
     }
+    if (indexPath.section == 1 && indexPath.row == 0) {
+        content.text = WQLocalizedNullable(@"Regenerate Token");
+        content.secondaryText = WQLocalizedNullable(@"The old token stops working at once.");
+        content.image = [UIImage systemImageNamed:@"arrow.triangle.2.circlepath"];
+        cell.contentConfiguration = content;
+        cell.accessoryType = UITableViewCellAccessoryNone;
+        return cell;
+    }
+    if (indexPath.section == 1 && indexPath.row == 1) {
+        content.text = WQLocalizedNullable(@"Copy Address and Token");
+        content.secondaryText = WQLocalizedNullable(@"Paste both into the dsh-go plugin settings.");
+        content.image = [UIImage systemImageNamed:@"doc.on.doc"];
+        cell.contentConfiguration = content;
+        cell.accessoryType = UITableViewCellAccessoryNone;
+        return cell;
+    }
     content.text = WQLocalizedNullable(@"Token");
     content.secondaryText = wq_ai_bridge_token();
     content.image = [UIImage systemImageNamed:@"key"];
